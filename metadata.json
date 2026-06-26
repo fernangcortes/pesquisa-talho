@@ -1,0 +1,6 @@
+{
+  "name": "Capiau-Talho Hub",
+  "description": "Interactive documentation and future integration roadmap for the Capiau-Talho video editing automation program.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
