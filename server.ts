@@ -3,12 +3,49 @@ import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import net from "net";
+
+function isPortAvailable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    
+    server.once("error", () => {
+      resolve(false);
+    });
+
+    server.once("listening", () => {
+      server.close(() => {
+        const localServer4 = net.createServer();
+        localServer4.once("error", () => {
+          resolve(false);
+        });
+        localServer4.once("listening", () => {
+          localServer4.close(() => {
+            const localServer6 = net.createServer();
+            localServer6.once("error", () => {
+              resolve(false);
+            });
+            localServer6.once("listening", () => {
+              localServer6.close(() => {
+                resolve(true);
+              });
+            });
+            localServer6.listen(port, "::1");
+          });
+        });
+        localServer4.listen(port, "127.0.0.1");
+      });
+    });
+
+    server.listen(port, "0.0.0.0");
+  });
+}
 
 dotenv.config();
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  let port = parseInt(process.env.PORT || "3000", 10);
 
   app.use(express.json());
 
@@ -92,9 +129,29 @@ Suas diretrizes:
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
-  });
+  async function startListening(currentPort: number) {
+    const available = await isPortAvailable(currentPort);
+    if (!available) {
+      console.warn(`A porta ${currentPort} está em uso. Tentando a porta ${currentPort + 1}...`);
+      startListening(currentPort + 1);
+      return;
+    }
+
+    const server = app.listen(currentPort, "0.0.0.0", () => {
+      console.log(`Servidor rodando em http://localhost:${currentPort}`);
+    });
+
+    server.on("error", (err: any) => {
+      if (err.code === "EADDRINUSE") {
+        console.warn(`A porta ${currentPort} está em uso. Tentando a porta ${currentPort + 1}...`);
+        startListening(currentPort + 1);
+      } else {
+        console.error("Erro ao iniciar o servidor Express:", err);
+      }
+    });
+  }
+
+  startListening(port);
 }
 
 startServer().catch((err) => {
